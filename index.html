@@ -69,21 +69,33 @@ let state = {
 };
 
 function seed(){
+  const base = new Date();
   return [
-    {id: 1, make:"Suzuki", model:"Alto", type:"Oil Filter", quality:"Genuine", part:"SZ-OF-001", brand:"Suzuki OEM", qty:40, minStock:15, purchase:350, sale:550, supplier:"Suzuki Parts Karachi", updated: new Date().toISOString()},
-    {id: 2, make:"Suzuki", model:"Alto", type:"Oil Filter", quality:"Copy/Local", part:"LOCAL-OF-01", brand:"Local", qty:80, minStock:20, purchase:120, sale:250, supplier:"Local Vendor Karachi", updated: new Date().toISOString()},
-    {id: 3, make:"Toyota", model:"Corolla", type:"Air Filter", quality:"China Genuine", part:"TY-AF-CN-02", brand:"Sakura China", qty:12, minStock:15, purchase:600, sale:950, supplier:"China Import Co.", updated: new Date().toISOString()},
-    {id: 4, make:"Honda", model:"Civic", type:"Cabin Filter", quality:"Genuine", part:"HD-CF-009", brand:"Honda OEM", qty:8, minStock:10, purchase:900, sale:1400, supplier:"Honda Atlas Parts", updated: new Date().toISOString()},
-    {id: 5, make:"Hyundai", model:"Tucson", type:"Fuel Filter", quality:"China Genuine", part:"HY-FF-CN-05", brand:"Mann China", qty:25, minStock:10, purchase:800, sale:1250, supplier:"Auto Parts Hub", updated: new Date().toISOString()},
-    {id: 6, make:"Toyota", model:"Hilux Revo", type:"Oil Filter", quality:"Genuine", part:"TY-OF-REVO", brand:"Toyota OEM", qty:5, minStock:10, purchase:700, sale:1100, supplier:"Indus Motors Parts", updated: new Date().toISOString()}
+    {id: 1, make:"Suzuki", model:"Alto", type:"Oil Filter", quality:"Genuine", part:"SZ-OF-001", brand:"Suzuki OEM", qty:40, minStock:15, purchase:350, sale:550, supplier:"Suzuki Parts Karachi", entryDate: new Date(base.getFullYear(),base.getMonth(),1).toISOString(), updated: new Date().toISOString()},
+    {id: 2, make:"Suzuki", model:"Alto", type:"Oil Filter", quality:"Copy/Local", part:"LOCAL-OF-01", brand:"Local", qty:80, minStock:20, purchase:120, sale:250, supplier:"Local Vendor Karachi", entryDate: new Date(base.getFullYear(),base.getMonth(),2).toISOString(), updated: new Date().toISOString()},
+    {id: 3, make:"Toyota", model:"Corolla", type:"Air Filter", quality:"China Genuine", part:"TY-AF-CN-02", brand:"Sakura China", qty:12, minStock:15, purchase:600, sale:950, supplier:"China Import Co.", entryDate: new Date(base.getFullYear(),base.getMonth(),3).toISOString(), updated: new Date().toISOString()},
+    {id: 4, make:"Honda", model:"Civic", type:"Cabin Filter", quality:"Genuine", part:"HD-CF-009", brand:"Honda OEM", qty:8, minStock:10, purchase:900, sale:1400, supplier:"Honda Atlas Parts", entryDate: new Date(base.getFullYear(),base.getMonth(),4).toISOString(), updated: new Date().toISOString()},
+    {id: 5, make:"Hyundai", model:"Tucson", type:"Fuel Filter", quality:"China Genuine", part:"HY-FF-CN-05", brand:"Mann China", qty:25, minStock:10, purchase:800, sale:1250, supplier:"Auto Parts Hub", entryDate: new Date(base.getFullYear(),base.getMonth(),5).toISOString(), updated: new Date().toISOString()},
+    {id: 6, make:"Toyota", model:"Hilux Revo", type:"Oil Filter", quality:"Genuine", part:"TY-OF-REVO", brand:"Toyota OEM", qty:5, minStock:10, purchase:700, sale:1100, supplier:"Indus Motors Parts", entryDate: new Date(base.getFullYear(),base.getMonth(),6).toISOString(), updated: new Date().toISOString()}
   ];
 }
 
 let inventory = JSON.parse(localStorage.getItem('filterInventory')) || seed();
+// Backfill entryDate for any legacy records that don't have it yet
+inventory = inventory.map(i => ({...i, entryDate: i.entryDate || i.updated || new Date().toISOString()}));
 function save(){ localStorage.setItem('filterInventory', JSON.stringify(inventory)); }
 
 // ---------------- HELPERS ----------------
 function fmt(n){ return 'Rs. ' + Number(n).toLocaleString(); }
+function fmtDate(iso){
+  if(!iso) return '-';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+}
+function fmtDateTime(iso){
+  const d = iso ? new Date(iso) : new Date();
+  return d.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) + ' • ' + d.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+}
 function stockBadge(item){
   if(item.qty <= 0) return '<span class="px-2 py-1 rounded text-xs font-semibold bg-red-100 text-red-700">Out of Stock</span>';
   if(item.qty <= item.minStock) return '<span class="px-2 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-700">Low Stock</span>';
@@ -124,6 +136,13 @@ function renderDashboard(){
   const maxT = Math.max(1,...Object.values(typeCount));
 
   return `
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-bold text-slate-700">📊 Inventory Report</h2>
+    <span class="text-xs bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-600 font-medium">
+      🗓 Report Date: ${fmtDateTime(new Date())}
+    </span>
+  </div>
+
   <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
     <div class="bg-blue-50 rounded-xl p-4 border border-blue-100">
       <p class="text-xs text-blue-600 font-medium">Total SKUs</p>
@@ -190,6 +209,12 @@ function renderInventory(){
   });
 
   return `
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-lg font-bold text-slate-700">📦 Inventory List</h2>
+    <span class="text-xs bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-600 font-medium">
+      🗓 Report Date: ${fmtDateTime(new Date())}
+    </span>
+  </div>
   <div class="flex flex-wrap gap-2 mb-4">
     <input id="f-search" placeholder="🔍 Search vehicle, part#, brand..." value="${state.filters.search}" class="border rounded-lg px-3 py-2 text-sm flex-1 min-w-[200px]">
     <select id="f-make" class="border rounded-lg px-3 py-2 text-sm">
@@ -217,11 +242,11 @@ function renderInventory(){
     <thead class="bg-slate-50">
       <tr class="text-left text-slate-600">
         <th class="py-3 px-3">Vehicle</th><th>Filter Type</th><th>Quality</th><th>Part No.</th><th>Brand</th>
-        <th>Qty</th><th>Purchase</th><th>Sale</th><th>Value</th><th>Status</th><th>Actions</th>
+        <th>Qty</th><th>Purchase</th><th>Sale</th><th>Value</th><th>Entry Date</th><th>Status</th><th>Actions</th>
       </tr>
     </thead>
     <tbody>
-    ${list.length===0 ? `<tr><td colspan="11" class="text-center py-8 text-slate-400">No filters found matching criteria.</td></tr>` :
+    ${list.length===0 ? `<tr><td colspan="12" class="text-center py-8 text-slate-400">No filters found matching criteria.</td></tr>` :
     list.map(i=>`
       <tr class="border-t hover:bg-slate-50">
         <td class="py-2 px-3 font-medium">${i.make} ${i.model}</td>
@@ -239,6 +264,7 @@ function renderInventory(){
         <td>${fmt(i.purchase)}</td>
         <td>${fmt(i.sale)}</td>
         <td>${fmt(i.qty*i.purchase)}</td>
+        <td class="text-xs text-slate-500 whitespace-nowrap">${fmtDate(i.entryDate)}</td>
         <td>${stockBadge(i)}</td>
         <td>
           <button onclick="editItem(${i.id})" class="text-blue-600 text-xs font-medium mr-2 hover:underline">Edit</button>
@@ -255,11 +281,16 @@ function renderInventory(){
 // ---------------- ADD / EDIT FORM ----------------
 function renderForm(){
   const editing = inventory.find(i=>i.id===state.editId);
-  const d = editing || {make:"",model:"",type:"",quality:"",part:"",brand:"",qty:"",minStock:"",purchase:"",sale:"",supplier:""};
+  const d = editing || {make:"",model:"",type:"",quality:"",part:"",brand:"",qty:"",minStock:"",purchase:"",sale:"",supplier:"",entryDate:""};
   const models = VEHICLES[d.make] || [];
 
   return `
-  <h2 class="text-lg font-bold mb-4 text-slate-700">${editing ? '✏️ Edit Filter Item' : '➕ Add New Filter Item'}</h2>
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-bold text-slate-700">${editing ? '✏️ Edit Filter Item' : '➕ Add New Filter Item'}</h2>
+    <span class="text-xs bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-600 font-medium">
+      🗓 ${editing ? 'Entry Date: ' + fmtDate(d.entryDate) : 'Entry Date will be set automatically to today'}
+    </span>
+  </div>
   <form id="filter-form" class="grid md:grid-cols-3 gap-4">
     <div>
       <label class="text-xs font-medium text-slate-500">Vehicle Make</label>
@@ -352,6 +383,7 @@ function attachEvents(){
 
 function submitForm(e){
   e.preventDefault();
+  const existing = inventory.find(i=>i.id===state.editId);
   const item = {
     id: state.editId || Date.now(),
     make: document.getElementById('in-make').value,
@@ -365,6 +397,7 @@ function submitForm(e){
     purchase: Number(document.getElementById('in-purchase').value),
     sale: Number(document.getElementById('in-sale').value),
     supplier: document.getElementById('in-supplier').value,
+    entryDate: existing ? existing.entryDate : new Date().toISOString(), // fixed at creation, never changes on edit
     updated: new Date().toISOString()
   };
   if(state.editId){
@@ -397,9 +430,10 @@ function adjustStock(id, delta){
 }
 
 function exportCSV(){
-  const headers = ['Make','Model','Filter Type','Quality','Part No','Brand','Qty','Min Stock','Purchase Price','Sale Price','Stock Value','Supplier'];
-  const rows = inventory.map(i=>[i.make,i.model,i.type,i.quality,i.part,i.brand,i.qty,i.minStock,i.purchase,i.sale,i.qty*i.purchase,i.supplier]);
-  let csv = headers.join(',') + '\\n' + rows.map(r=>r.join(',')).join('\\n');
+  const reportDate = fmtDateTime(new Date());
+  const headers = ['Make','Model','Filter Type','Quality','Part No','Brand','Qty','Min Stock','Purchase Price','Sale Price','Stock Value','Supplier','Entry Date'];
+  const rows = inventory.map(i=>[i.make,i.model,i.type,i.quality,i.part,i.brand,i.qty,i.minStock,i.purchase,i.sale,i.qty*i.purchase,i.supplier,fmtDate(i.entryDate)]);
+  let csv = 'Report Generated On:,' + reportDate + '\\n\\n' + headers.join(',') + '\\n' + rows.map(r=>r.join(',')).join('\\n');
   const blob = new Blob([csv], {type:'text/csv'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
