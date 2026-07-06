@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Filter Inventory Manager</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; }
+  ::-webkit-scrollbar { height: 8px; width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+  .tab-active { border-bottom: 3px solid #2563eb; color: #2563eb; font-weight: 600; }
+</style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+<div class="bg-slate-900 text-white px-6 py-4 shadow-md">
+  <div class="flex items-center justify-between max-w-7xl mx-auto">
+    <div class="flex items-center gap-3">
+      <div class="bg-blue-600 rounded-lg p-2">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold">Filter Inventory Manager</h1>
+        <p class="text-xs text-slate-400">Air • Oil • Cabin • Fuel Filters — Genuine / China Genuine / Copy</p>
+      </div>
+    </div>
+    <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-sm px-4 py-2 rounded-lg font-medium">⬇ Export CSV</button>
+  </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 mt-4">
+  <div class="flex gap-6 border-b border-slate-300 bg-white rounded-t-lg px-4">
+    <button class="tab-btn py-3 px-2 text-slate-600" data-tab="dashboard">📊 Dashboard</button>
+    <button class="tab-btn py-3 px-2 text-slate-600" data-tab="inventory">📦 Inventory</button>
+    <button class="tab-btn py-3 px-2 text-slate-600" data-tab="add">➕ Add / Edit Filter</button>
+  </div>
+
+  <div id="content" class="bg-white rounded-b-lg shadow-sm p-5 min-h-[500px]"></div>
+</div>
+
+<script>
+// ---------------- DATA ----------------
+const VEHICLES = {
+  "Suzuki": ["Alto","Cultus","WagonR","Swift","Every","Ravi","Bolan","Mehran"],
+  "Toyota": ["Yaris","Corolla","Corolla Cross","Fortuner","Hilux Revo","Land Cruiser","Land Cruiser Prado","Prius","Camry","Vitz","Aqua","Raize"],
+  "Honda": ["City","Civic","BR-V","HR-V","Accord","CR-V","Vezel","Fit"],
+  "Hyundai": ["Elantra","Sonata N-Line","Tucson","Porter","Palisade"],
+  "Kia": ["Sportage L","Sorento Hybrid"],
+  "Chery": ["Tiggo 7 PHEV","Tiggo 8 PHEV","Tiggo 9 PHEV","Tiggo"],
+  "Changan": ["Alsvin","Oshan X7","Karvaan","Sherpa"],
+  "Proton": ["Saga"],
+  "United Motors": ["Bravo"],
+  "Daihatsu": ["Mira"],
+  "Nissan": ["Dayz","March","Sakura"],
+  "Mitsubishi": ["Pajero Mini","Minica"],
+  "JAC": ["T9 Hunter","T9 Frison 2X"],
+  "GWM": ["Tank 500 HEV","Tank 500 PHEV","Haval H6 HEV","Haval H6 Hi4"],
+  "Jetour": ["Dashing","X70 Plus"],
+  "JAECOO": ["J7 PHEV","J6"]
+};
+const FILTER_TYPES = ["Air Filter","Oil Filter","Cabin Filter","Fuel Filter"];
+const QUALITY = ["Genuine","China Genuine","Copy/Local"];
+const QUALITY_COLOR = {"Genuine":"bg-emerald-100 text-emerald-700","China Genuine":"bg-blue-100 text-blue-700","Copy/Local":"bg-orange-100 text-orange-700"};
+
+let state = {
+  tab: "dashboard",
+  editId: null,
+  filters: { search:"", make:"", type:"", quality:"", stock:"" }
+};
+
+function seed(){
+  return [
+    {id: 1, make:"Suzuki", model:"Alto", type:"Oil Filter", quality:"Genuine", part:"SZ-OF-001", brand:"Suzuki OEM", qty:40, minStock:15, purchase:350, sale:550, supplier:"Suzuki Parts Karachi", updated: new Date().toISOString()},
+    {id: 2, make:"Suzuki", model:"Alto", type:"Oil Filter", quality:"Copy/Local", part:"LOCAL-OF-01", brand:"Local", qty:80, minStock:20, purchase:120, sale:250, supplier:"Local Vendor Karachi", updated: new Date().toISOString()},
+    {id: 3, make:"Toyota", model:"Corolla", type:"Air Filter", quality:"China Genuine", part:"TY-AF-CN-02", brand:"Sakura China", qty:12, minStock:15, purchase:600, sale:950, supplier:"China Import Co.", updated: new Date().toISOString()},
+    {id: 4, make:"Honda", model:"Civic", type:"Cabin Filter", quality:"Genuine", part:"HD-CF-009", brand:"Honda OEM", qty:8, minStock:10, purchase:900, sale:1400, supplier:"Honda Atlas Parts", updated: new Date().toISOString()},
+    {id: 5, make:"Hyundai", model:"Tucson", type:"Fuel Filter", quality:"China Genuine", part:"HY-FF-CN-05", brand:"Mann China", qty:25, minStock:10, purchase:800, sale:1250, supplier:"Auto Parts Hub", updated: new Date().toISOString()},
+    {id: 6, make:"Toyota", model:"Hilux Revo", type:"Oil Filter", quality:"Genuine", part:"TY-OF-REVO", brand:"Toyota OEM", qty:5, minStock:10, purchase:700, sale:1100, supplier:"Indus Motors Parts", updated: new Date().toISOString()}
+  ];
+}
+
+let inventory = JSON.parse(localStorage.getItem('filterInventory')) || seed();
+function save(){ localStorage.setItem('filterInventory', JSON.stringify(inventory)); }
+
+// ---------------- HELPERS ----------------
+function fmt(n){ return 'Rs. ' + Number(n).toLocaleString(); }
+function stockBadge(item){
+  if(item.qty <= 0) return '<span class="px-2 py-1 rounded text-xs font-semibold bg-red-100 text-red-700">Out of Stock</span>';
+  if(item.qty <= item.minStock) return '<span class="px-2 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-700">Low Stock</span>';
+  return '<span class="px-2 py-1 rounded text-xs font-semibold bg-green-100 text-green-700">In Stock</span>';
+}
+
+// ---------------- TAB SWITCH ----------------
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{ state.editId=null; switchTab(btn.dataset.tab); });
+});
+function switchTab(tab){
+  state.tab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('tab-active', b.dataset.tab===tab));
+  render();
+}
+
+// ---------------- RENDER ROUTER ----------------
+function render(){
+  const c = document.getElementById('content');
+  if(state.tab === 'dashboard') c.innerHTML = renderDashboard();
+  else if(state.tab === 'inventory') c.innerHTML = renderInventory();
+  else if(state.tab === 'add') c.innerHTML = renderForm();
+  attachEvents();
+}
+
+// ---------------- DASHBOARD ----------------
+function renderDashboard(){
+  const totalSKU = inventory.length;
+  const totalUnits = inventory.reduce((s,i)=>s+Number(i.qty),0);
+  const totalValue = inventory.reduce((s,i)=>s+Number(i.qty)*Number(i.purchase),0);
+  const lowStock = inventory.filter(i=>i.qty<=i.minStock);
+
+  const qualityCount = {};
+  QUALITY.forEach(q=>qualityCount[q]=inventory.filter(i=>i.quality===q).length);
+  const typeCount = {};
+  FILTER_TYPES.forEach(t=>typeCount[t]=inventory.filter(i=>i.type===t).length);
+  const maxQ = Math.max(1,...Object.values(qualityCount));
+  const maxT = Math.max(1,...Object.values(typeCount));
+
+  return `
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-blue-50 rounded-xl p-4 border border-blue-100">
+      <p class="text-xs text-blue-600 font-medium">Total SKUs</p>
+      <p class="text-2xl font-bold text-blue-800">${totalSKU}</p>
+    </div>
+    <div class="bg-purple-50 rounded-xl p-4 border border-purple-100">
+      <p class="text-xs text-purple-600 font-medium">Total Units in Stock</p>
+      <p class="text-2xl font-bold text-purple-800">${totalUnits}</p>
+    </div>
+    <div class="bg-emerald-50 rounded-xl p-4 border border-emerald-100">
+      <p class="text-xs text-emerald-600 font-medium">Stock Value (Cost)</p>
+      <p class="text-2xl font-bold text-emerald-800">${fmt(totalValue)}</p>
+    </div>
+    <div class="bg-amber-50 rounded-xl p-4 border border-amber-100">
+      <p class="text-xs text-amber-600 font-medium">Low Stock Alerts</p>
+      <p class="text-2xl font-bold text-amber-800">${lowStock.length}</p>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-6 mb-6">
+    <div class="border rounded-xl p-4">
+      <h3 class="font-semibold mb-3 text-slate-700">Stock by Quality Tier</h3>
+      ${QUALITY.map(q=>`
+        <div class="mb-2">
+          <div class="flex justify-between text-sm mb-1"><span>${q}</span><span>${qualityCount[q]}</span></div>
+          <div class="w-full bg-slate-100 rounded h-2"><div class="h-2 rounded ${q==='Genuine'?'bg-emerald-500':q==='China Genuine'?'bg-blue-500':'bg-orange-500'}" style="width:${(qualityCount[q]/maxQ*100)}%"></div></div>
+        </div>`).join('')}
+    </div>
+    <div class="border rounded-xl p-4">
+      <h3 class="font-semibold mb-3 text-slate-700">Stock by Filter Type</h3>
+      ${FILTER_TYPES.map(t=>`
+        <div class="mb-2">
+          <div class="flex justify-between text-sm mb-1"><span>${t}</span><span>${typeCount[t]}</span></div>
+          <div class="w-full bg-slate-100 rounded h-2"><div class="h-2 rounded bg-indigo-500" style="width:${(typeCount[t]/maxT*100)}%"></div></div>
+        </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="border rounded-xl p-4">
+    <h3 class="font-semibold mb-3 text-red-700">⚠ Low Stock / Out of Stock Items</h3>
+    ${lowStock.length===0 ? '<p class="text-sm text-slate-500">All items are sufficiently stocked.</p>' : `
+    <table class="w-full text-sm">
+      <thead><tr class="text-left text-slate-500 border-b"><th class="py-2">Vehicle</th><th>Filter</th><th>Quality</th><th>Qty</th><th>Min Level</th><th>Status</th></tr></thead>
+      <tbody>
+      ${lowStock.map(i=>`<tr class="border-b"><td class="py-2">${i.make} ${i.model}</td><td>${i.type}</td><td><span class="px-2 py-0.5 rounded text-xs ${QUALITY_COLOR[i.quality]}">${i.quality}</span></td><td>${i.qty}</td><td>${i.minStock}</td><td>${stockBadge(i)}</td></tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>`;
+}
+
+// ---------------- INVENTORY LIST ----------------
+function renderInventory(){
+  let list = inventory.filter(i=>{
+    const s = state.filters.search.toLowerCase();
+    const matchSearch = !s || (i.make+' '+i.model+' '+i.part+' '+i.brand).toLowerCase().includes(s);
+    const matchMake = !state.filters.make || i.make === state.filters.make;
+    const matchType = !state.filters.type || i.type === state.filters.type;
+    const matchQuality = !state.filters.quality || i.quality === state.filters.quality;
+    const matchStock = !state.filters.stock || 
+      (state.filters.stock==='low' && i.qty<=i.minStock) ||
+      (state.filters.stock==='out' && i.qty<=0) ||
+      (state.filters.stock==='ok' && i.qty>i.minStock);
+    return matchSearch && matchMake && matchType && matchQuality && matchStock;
+  });
+
+  return `
+  <div class="flex flex-wrap gap-2 mb-4">
+    <input id="f-search" placeholder="🔍 Search vehicle, part#, brand..." value="${state.filters.search}" class="border rounded-lg px-3 py-2 text-sm flex-1 min-w-[200px]">
+    <select id="f-make" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">All Makes</option>
+      ${Object.keys(VEHICLES).map(m=>`<option value="${m}" ${state.filters.make===m?'selected':''}>${m}</option>`).join('')}
+    </select>
+    <select id="f-type" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">All Filter Types</option>
+      ${FILTER_TYPES.map(t=>`<option value="${t}" ${state.filters.type===t?'selected':''}>${t}</option>`).join('')}
+    </select>
+    <select id="f-quality" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">All Qualities</option>
+      ${QUALITY.map(q=>`<option value="${q}" ${state.filters.quality===q?'selected':''}>${q}</option>`).join('')}
+    </select>
+    <select id="f-stock" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">All Stock Status</option>
+      <option value="ok" ${state.filters.stock==='ok'?'selected':''}>In Stock</option>
+      <option value="low" ${state.filters.stock==='low'?'selected':''}>Low Stock</option>
+      <option value="out" ${state.filters.stock==='out'?'selected':''}>Out of Stock</option>
+    </select>
+  </div>
+
+  <div class="overflow-x-auto border rounded-xl">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50">
+      <tr class="text-left text-slate-600">
+        <th class="py-3 px-3">Vehicle</th><th>Filter Type</th><th>Quality</th><th>Part No.</th><th>Brand</th>
+        <th>Qty</th><th>Purchase</th><th>Sale</th><th>Value</th><th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+    ${list.length===0 ? `<tr><td colspan="11" class="text-center py-8 text-slate-400">No filters found matching criteria.</td></tr>` :
+    list.map(i=>`
+      <tr class="border-t hover:bg-slate-50">
+        <td class="py-2 px-3 font-medium">${i.make} ${i.model}</td>
+        <td>${i.type}</td>
+        <td><span class="px-2 py-0.5 rounded text-xs font-medium ${QUALITY_COLOR[i.quality]}">${i.quality}</span></td>
+        <td class="text-slate-500">${i.part}</td>
+        <td>${i.brand}</td>
+        <td class="text-center">
+          <div class="flex items-center gap-1 justify-center">
+            <button onclick="adjustStock(${i.id},-1)" class="w-6 h-6 bg-red-100 text-red-600 rounded hover:bg-red-200">−</button>
+            <span class="w-8 text-center font-semibold">${i.qty}</span>
+            <button onclick="adjustStock(${i.id},1)" class="w-6 h-6 bg-green-100 text-green-600 rounded hover:bg-green-200">+</button>
+          </div>
+        </td>
+        <td>${fmt(i.purchase)}</td>
+        <td>${fmt(i.sale)}</td>
+        <td>${fmt(i.qty*i.purchase)}</td>
+        <td>${stockBadge(i)}</td>
+        <td>
+          <button onclick="editItem(${i.id})" class="text-blue-600 text-xs font-medium mr-2 hover:underline">Edit</button>
+          <button onclick="deleteItem(${i.id})" class="text-red-600 text-xs font-medium hover:underline">Delete</button>
+        </td>
+      </tr>`).join('')}
+    </tbody>
+  </table>
+  </div>
+  <p class="text-xs text-slate-400 mt-2">Showing ${list.length} of ${inventory.length} items</p>
+  `;
+}
+
+// ---------------- ADD / EDIT FORM ----------------
+function renderForm(){
+  const editing = inventory.find(i=>i.id===state.editId);
+  const d = editing || {make:"",model:"",type:"",quality:"",part:"",brand:"",qty:"",minStock:"",purchase:"",sale:"",supplier:""};
+  const models = VEHICLES[d.make] || [];
+
+  return `
+  <h2 class="text-lg font-bold mb-4 text-slate-700">${editing ? '✏️ Edit Filter Item' : '➕ Add New Filter Item'}</h2>
+  <form id="filter-form" class="grid md:grid-cols-3 gap-4">
+    <div>
+      <label class="text-xs font-medium text-slate-500">Vehicle Make</label>
+      <select id="in-make" required class="w-full border rounded-lg px-3 py-2 mt-1">
+        <option value="">Select Make</option>
+        ${Object.keys(VEHICLES).map(m=>`<option value="${m}" ${d.make===m?'selected':''}>${m}</option>`).join('')}
+      </select>
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Vehicle Model</label>
+      <select id="in-model" required class="w-full border rounded-lg px-3 py-2 mt-1">
+        <option value="">Select Model</option>
+        ${models.map(m=>`<option value="${m}" ${d.model===m?'selected':''}>${m}</option>`).join('')}
+      </select>
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Filter Type</label>
+      <select id="in-type" required class="w-full border rounded-lg px-3 py-2 mt-1">
+        <option value="">Select Filter Type</option>
+        ${FILTER_TYPES.map(t=>`<option value="${t}" ${d.type===t?'selected':''}>${t}</option>`).join('')}
+      </select>
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Quality Tier</label>
+      <select id="in-quality" required class="w-full border rounded-lg px-3 py-2 mt-1">
+        <option value="">Select Quality</option>
+        ${QUALITY.map(q=>`<option value="${q}" ${d.quality===q?'selected':''}>${q}</option>`).join('')}
+      </select>
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Part Number</label>
+      <input id="in-part" value="${d.part}" required class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="e.g. TY-OF-001">
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Brand Name</label>
+      <input id="in-brand" value="${d.brand}" required class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="e.g. Toyota OEM / Sakura">
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Opening / Current Quantity</label>
+      <input id="in-qty" type="number" min="0" value="${d.qty}" required class="w-full border rounded-lg px-3 py-2 mt-1">
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Minimum Stock Level (Reorder Point)</label>
+      <input id="in-min" type="number" min="0" value="${d.minStock}" required class="w-full border rounded-lg px-3 py-2 mt-1">
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Supplier / Vendor</label>
+      <input id="in-supplier" value="${d.supplier}" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="Supplier name">
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Purchase Price (per unit)</label>
+      <input id="in-purchase" type="number" min="0" value="${d.purchase}" required class="w-full border rounded-lg px-3 py-2 mt-1">
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Sale Price (per unit)</label>
+      <input id="in-sale" type="number" min="0" value="${d.sale}" required class="w-full border rounded-lg px-3 py-2 mt-1">
+    </div>
+    <div class="flex items-end gap-2">
+      <button type="submit" class="bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700">${editing?'Update Item':'Add Item'}</button>
+      ${editing?'<button type="button" onclick="cancelEdit()" class="bg-slate-200 px-5 py-2 rounded-lg font-medium hover:bg-slate-300">Cancel</button>':''}
+    </div>
+  </form>`;
+}
+
+// ---------------- EVENTS ----------------
+function attachEvents(){
+  if(state.tab==='inventory'){
+    ['f-search','f-make','f-type','f-quality','f-stock'].forEach(id=>{
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.addEventListener(id==='f-search'?'input':'change', ()=>{
+        state.filters.search = document.getElementById('f-search').value;
+        state.filters.make = document.getElementById('f-make').value;
+        state.filters.type = document.getElementById('f-type').value;
+        state.filters.quality = document.getElementById('f-quality').value;
+        state.filters.stock = document.getElementById('f-stock').value;
+        render();
+      });
+    });
+  }
+  if(state.tab==='add'){
+    const makeSel = document.getElementById('in-make');
+    makeSel.addEventListener('change', ()=>{
+      const models = VEHICLES[makeSel.value] || [];
+      document.getElementById('in-model').innerHTML = '<option value="">Select Model</option>' + models.map(m=>`<option value="${m}">${m}</option>`).join('');
+    });
+    document.getElementById('filter-form').addEventListener('submit', submitForm);
+  }
+}
+
+function submitForm(e){
+  e.preventDefault();
+  const item = {
+    id: state.editId || Date.now(),
+    make: document.getElementById('in-make').value,
+    model: document.getElementById('in-model').value,
+    type: document.getElementById('in-type').value,
+    quality: document.getElementById('in-quality').value,
+    part: document.getElementById('in-part').value,
+    brand: document.getElementById('in-brand').value,
+    qty: Number(document.getElementById('in-qty').value),
+    minStock: Number(document.getElementById('in-min').value),
+    purchase: Number(document.getElementById('in-purchase').value),
+    sale: Number(document.getElementById('in-sale').value),
+    supplier: document.getElementById('in-supplier').value,
+    updated: new Date().toISOString()
+  };
+  if(state.editId){
+    inventory = inventory.map(i=>i.id===state.editId?item:i);
+  } else {
+    inventory.push(item);
+  }
+  save();
+  state.editId = null;
+  switchTab('inventory');
+}
+
+function editItem(id){ state.editId = id; switchTab('add'); }
+function cancelEdit(){ state.editId = null; switchTab('inventory'); }
+function deleteItem(id){
+  if(confirm('Are you sure you want to delete this filter item?')){
+    inventory = inventory.filter(i=>i.id!==id);
+    save(); render();
+  }
+}
+function adjustStock(id, delta){
+  inventory = inventory.map(i=>{
+    if(i.id===id){
+      const newQty = Math.max(0, i.qty + delta);
+      return {...i, qty:newQty, updated:new Date().toISOString()};
+    }
+    return i;
+  });
+  save(); render();
+}
+
+function exportCSV(){
+  const headers = ['Make','Model','Filter Type','Quality','Part No','Brand','Qty','Min Stock','Purchase Price','Sale Price','Stock Value','Supplier'];
+  const rows = inventory.map(i=>[i.make,i.model,i.type,i.quality,i.part,i.brand,i.qty,i.minStock,i.purchase,i.sale,i.qty*i.purchase,i.supplier]);
+  let csv = headers.join(',') + '\\n' + rows.map(r=>r.join(',')).join('\\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'filter_inventory.csv'; a.click();
+}
+
+// ---------------- INIT ----------------
+switchTab('dashboard');
+</script>
+</body>
+</html>
